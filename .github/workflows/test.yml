@@ -23,10 +23,10 @@ jobs:
         cache: 'sbt'
     - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
     - name: Check formatting
-      run: sbt scalafmtCheckAll
+      run: sbt --server scalafmtCheckAll
     - name: Compile
-      run: sbt compile
+      run: sbt --server compile
     - name: Generate documentation
-      run: sbt "Compile / doc"
+      run: sbt --server "Compile / doc"
     - name: Run cross-version tests
-      run: sbt +test
+      run: sbt --server +test

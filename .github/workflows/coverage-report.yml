@@ -23,13 +23,13 @@ jobs:
         cache: 'sbt'
     - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
     - name: Compile
-      run: sbt compile
+      run: sbt --server compile
     - name: Run cross-version tests with coverage
-      run: sbt "coverage; +test"
+      run: sbt --server "coverage; +test"
     - name: Generate coverage report
-      run: sbt coverageReport
+      run: sbt --server coverageReport
     - name: Aggregate sub-projects coverage reports
-      run: sbt coverageAggregate
+      run: sbt --server coverageAggregate
     - uses: codacy/codacy-coverage-reporter-action@89d6c85cfafaec52c72b6c5e8b2878d33104c699 # v1.3.0
       with:
         project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
