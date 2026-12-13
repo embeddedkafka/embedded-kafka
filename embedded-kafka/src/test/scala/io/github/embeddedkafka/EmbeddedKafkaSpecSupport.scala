@@ -32,7 +32,9 @@ trait EmbeddedKafkaSpecSupport
   private def status(port: Int): ServerStatus = {
     Try(new Socket(InetAddress.getByName("localhost"), port)) match {
       case Failure(_) => NotAvailable
-      case Success(_) => Available
+      case Success(socket) =>
+        socket.close()
+        Available
     }
   }
 }
