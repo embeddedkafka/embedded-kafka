@@ -21,7 +21,7 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: 17
-    - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1
+    - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
     - name: Publish artifacts
       run: sbt ci-release || sbt sonatypeReleaseAll
       env:
