@@ -25,11 +25,56 @@ import scala.util.Try
 trait AdminOps[C <: EmbeddedKafkaConfig] {
   val zkSessionTimeoutMs                                = 10000
   val zkConnectionTimeoutMs                             = 10000
-  protected val topicCreationTimeout: FiniteDuration    = 2.seconds
-  protected val topicDeletionTimeout: FiniteDuration    = 2.seconds
-  protected val topicListTimeout: FiniteDuration        = 2.seconds
-  protected val topicDescribeTimeout: FiniteDuration    = 2.seconds
-  protected val adminClientCloseTimeout: FiniteDuration = 2.seconds
+  protected var topicCreationTimeout: FiniteDuration    = 10.seconds
+  protected var topicDeletionTimeout: FiniteDuration    = 10.seconds
+  protected var topicListTimeout: FiniteDuration        = 10.seconds
+  protected var topicDescribeTimeout: FiniteDuration    = 10.seconds
+  protected var adminClientCloseTimeout: FiniteDuration = 10.seconds
+
+  /**
+    * Sets the timeout for admin topic creation requests.
+    *
+    * @param timeout
+    *   the timeout to apply to topic creation requests
+    */
+  def setTopicCreationTimeout(timeout: FiniteDuration): Unit =
+    topicCreationTimeout = timeout
+
+  /**
+    * Sets the timeout for admin topic deletion requests.
+    *
+    * @param timeout
+    *   the timeout to apply to topic deletion requests
+    */
+  def setTopicDeletionTimeout(timeout: FiniteDuration): Unit =
+    topicDeletionTimeout = timeout
+
+  /**
+    * Sets the timeout for admin topic listing requests.
+    *
+    * @param timeout
+    *   the timeout to apply to topic listing requests
+    */
+  def setTopicListTimeout(timeout: FiniteDuration): Unit =
+    topicListTimeout = timeout
+
+  /**
+    * Sets the timeout for admin topic describe requests.
+    *
+    * @param timeout
+    *   the timeout to apply to topic describe requests
+    */
+  def setTopicDescribeTimeout(timeout: FiniteDuration): Unit =
+    topicDescribeTimeout = timeout
+
+  /**
+    * Sets the timeout for closing the admin client.
+    *
+    * @param timeout
+    *   the timeout to apply when closing the admin client
+    */
+  def setAdminClientCloseTimeout(timeout: FiniteDuration): Unit =
+    adminClientCloseTimeout = timeout
 
   /**
     * Creates a topic with a custom configuration.
