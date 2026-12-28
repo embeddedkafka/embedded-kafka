@@ -118,7 +118,8 @@ class MySpec extends AnyWordSpecLike with Matchers with EmbeddedKafka {
   "runs with embedded kafka on a specific port" should {
 
     "work" in {
-      implicit val config = EmbeddedKafkaConfig(kafkaPort = 12345)
+      implicit val config: EmbeddedKafkaConfig =
+           EmbeddedKafkaConfig(kafkaPort = 12345)
 
       withRunningKafka {
         // now a kafka broker is listening on port 12345
@@ -164,10 +165,12 @@ class MySpec extends AnyWordSpecLike with Matchers with EmbeddedKafka {
       val customProducerConfig = Map("max.request.size" -> "2000000")
       val customConsumerConfig = Map("max.partition.fetch.bytes" -> "2000000")
 
-      implicit val customKafkaConfig = EmbeddedKafkaConfig(
-        customBrokerProperties = customBrokerConfig,
-        customProducerProperties = customProducerConfig,
-        customConsumerProperties = customConsumerConfig)
+      implicit val customKafkaConfig: EmbeddedKafkaConfig =
+        EmbeddedKafkaConfig(
+          customBrokerProperties = customBrokerConfig,
+          customProducerProperties = customProducerConfig,
+          customConsumerProperties = customConsumerConfig
+        )
 
       withRunningKafka {
         // now a kafka broker is listening on port 12345
@@ -184,6 +187,20 @@ Also, it is now possible to provide custom properties to the broker while starti
 Those properties will be added to the broker configuration, be careful some properties are set by the library itself and
 in case of conflict the `customBrokerProperties` values will take precedence. Please look at the source code to see what these properties
 are.
+
+By default, embedded Kafka formats its KRaft storage directory using Kafka's `Formatter`, which enables all production
+features at their default levels for the current Kafka version (for example `group.version=1`, `transaction.version=2`,
+`eligible.leader.replicas.version=1`, `share.version=2`, and `streams.version=1` in Kafka 4.4.0). You can override
+individual feature levels via the `features` field on `EmbeddedKafkaConfig`:
+
+```scala
+implicit val customKafkaConfig = EmbeddedKafkaConfig(
+  features = Map("group.version" -> 0.toShort)
+)
+```
+
+The exception is feature `kraft.version` which (by default) stays on `0`. This is because adding/removing brokers
+dynamically is not useful in a fixed single broker cluster.
 
 #### Utility methods
 
