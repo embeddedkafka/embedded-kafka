@@ -1,8 +1,7 @@
-import Dependencies._
+import Dependencies.*
 
-ThisBuild / parallelExecution := false
 Global / workerMaxInstances := 1 // Necessary since sbt 2.1.0 (https://github.com/sbt/sbt/issues/10078)
-ThisBuild / versionScheme     := Some("semver-spec")
+ThisBuild / versionScheme := Some("semver-spec")
 
 lazy val compileSettings = Seq(
   Compile / compile := Def.uncached {
@@ -49,7 +48,7 @@ lazy val publishSettings = Seq(
   )
 )
 
-import ReleaseTransformations._
+import ReleaseTransformations.*
 
 lazy val releaseSettings = Seq(
   releaseProcess := Seq[ReleaseStep](

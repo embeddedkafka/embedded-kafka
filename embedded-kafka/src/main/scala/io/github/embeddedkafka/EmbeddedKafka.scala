@@ -28,7 +28,8 @@ trait EmbeddedKafka
         config.kafkaPort,
         config.controllerPort,
         config.customBrokerProperties,
-        kafkaLogsDir
+        kafkaLogsDir,
+        config.features
       )
 
     val configWithUsedPorts = EmbeddedKafkaConfig(
@@ -36,7 +37,8 @@ trait EmbeddedKafka
       EmbeddedKafka.controllerPort(controller),
       config.customBrokerProperties,
       config.customProducerProperties,
-      config.customConsumerProperties
+      config.customConsumerProperties,
+      config.features
     )
 
     try {

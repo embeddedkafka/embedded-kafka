@@ -6,23 +6,21 @@ import org.apache.kafka.common.Uuid
 import org.apache.kafka.common.utils.Time
 import org.apache.kafka.coordinator.group.GroupCoordinatorConfig
 import org.apache.kafka.coordinator.transaction.TransactionLogConfig
-import org.apache.kafka.metadata.properties.{
-  MetaProperties,
-  MetaPropertiesEnsemble,
-  MetaPropertiesVersion,
-  PropertiesUtils
-}
+import org.apache.kafka.metadata.bootstrap.BootstrapMetadata
+import org.apache.kafka.metadata.storage.Formatter
 import org.apache.kafka.network.SocketServerConfigs
 import org.apache.kafka.raft.{KRaftConfigs, QuorumConfig}
 import org.apache.kafka.server.ServerSocketFactory
+import org.apache.kafka.server.common.MetadataVersion
 import org.apache.kafka.server.config.{ReplicationConfigs, ServerLogConfigs}
 import org.apache.kafka.common.network.ListenerName
 import org.apache.kafka.storage.internals.log.CleanerConfig
 import org.slf4j.LoggerFactory
 
-import java.io.{File, IOException}
+import java.io.{ByteArrayOutputStream, IOException, PrintStream}
 import java.net.ServerSocket
-import java.nio.file.{Path, Paths}
+import java.nio.charset.StandardCharsets
+import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import scala.jdk.CollectionConverters._
 import scala.util.{Failure, Try, Using}
@@ -42,7 +40,8 @@ trait KafkaOps {
       kafkaPort: Int,
       controllerPort: Int,
       customBrokerProperties: Map[String, String],
-      kafkaLogDir: Path
+      kafkaLogDir: Path,
+      features: Map[String, Short] = Map.empty
   ): (BrokerServer, ControllerServer) = {
 
     // We need to know the controller port beforehand to set the config for the broker
@@ -78,19 +77,13 @@ trait KafkaOps {
 
     val clusterIdBase64 = generateRandomClusterId()
 
-    val metaProperties = new MetaProperties.Builder()
-      .setVersion(MetaPropertiesVersion.V1)
-      .setClusterId(clusterIdBase64)
-      .setNodeId(nodeId)
-      .build()
-
     // Note: the following is copied from KafkaRaftServer because it doesn't expose a way to retrieve the BrokerServer from the KafkaRaftServer instance
 
     val logIdent = s"[KafkaRaftServer nodeId=${config.nodeId}] "
 
-    writeMetaProperties(Paths.get(config.metadataLogDir).toFile, metaProperties)
+    val bootstrapMetadata = formatStorage(config, clusterIdBase64, features)
 
-    val (metaPropsEnsemble, bootstrapMetadata) =
+    val (metaPropsEnsemble, _) =
       KafkaRaftServer.initializeLogDirs(config, logger, logIdent)
 
     val metrics = Server.initializeMetrics(
@@ -132,19 +125,47 @@ trait KafkaOps {
     Uuid.randomUuid().toString
   }
 
-  private def writeMetaProperties(
-      logDir: File,
-      metaProperties: MetaProperties
-  ): Unit = {
-    val metaPropertiesFile = new File(
-      logDir.getAbsolutePath,
-      MetaPropertiesEnsemble.META_PROPERTIES_NAME
-    )
-    PropertiesUtils.writePropertiesFile(
-      metaProperties.toProperties,
-      metaPropertiesFile.getAbsolutePath,
-      false
-    )
+  private def formatStorage(
+      config: KafkaConfig,
+      clusterId: String,
+      features: Map[String, Short]
+  ): BootstrapMetadata = {
+    val output    = new ByteArrayOutputStream()
+    val formatter = Using.resource(
+      new PrintStream(output, true, StandardCharsets.UTF_8.name())
+    ) { printStream =>
+      val f = new Formatter()
+        .setPrintStream(printStream)
+        .setNodeId(config.nodeId)
+        .setClusterId(clusterId)
+        .setMetadataLogDirectory(config.metadataLogDir)
+        .setControllerListenerName(config.controllerListenerNames.get(0))
+        .setWriteBootstrapSnapshot(true)
+        .setHasDynamicQuorum(config.quorumConfig.voters().isEmpty)
+        .setUnstableFeatureVersionsEnabled(
+          config.unstableFeatureVersionsEnabled
+        )
+
+      (config.logDirs.asScala ++ Option(config.metadataLogDir)).distinct
+        .foreach(f.addDirectory)
+
+      features.foreach {
+        case (MetadataVersion.FEATURE_NAME, level) =>
+          f.setReleaseVersion(MetadataVersion.fromFeatureLevel(level))
+        case (name, level) =>
+          f.setFeatureLevel(name, Short.box(level))
+      }
+
+      f.run()
+      f
+    }
+
+    val formattedOutput = output.toString(StandardCharsets.UTF_8.name()).trim
+    if (formattedOutput.nonEmpty) {
+      logger.debug(formattedOutput)
+    }
+
+    formatter.bootstrapMetadata()
   }
 
   private def findPortForControllerOrFail(controllerPort: Int): Int = {
@@ -202,7 +223,8 @@ trait RunningKafkaOps {
       config.kafkaPort,
       config.controllerPort,
       config.customBrokerProperties,
-      kafkaLogsDir
+      kafkaLogsDir,
+      config.features
     )
 
     val configWithUsedPorts = EmbeddedKafkaConfig(
@@ -210,7 +232,8 @@ trait RunningKafkaOps {
       controllerPort(controllerServer),
       config.customBrokerProperties,
       config.customProducerProperties,
-      config.customConsumerProperties
+      config.customConsumerProperties,
+      config.features
     )
 
     val servers =

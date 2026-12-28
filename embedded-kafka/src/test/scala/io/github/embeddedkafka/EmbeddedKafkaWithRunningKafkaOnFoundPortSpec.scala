@@ -51,7 +51,8 @@ class EmbeddedKafkaWithRunningKafkaOnFoundPortSpec
                     controllerPort = 0,
                     config.customBrokerProperties,
                     config.customProducerProperties,
-                    config.customConsumerProperties
+                    config.customConsumerProperties,
+                    config.features
                   )
                 )
                 .distinct should have size 1
@@ -69,6 +70,19 @@ class EmbeddedKafkaWithRunningKafkaOnFoundPortSpec
       withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
         publishStringMessageToKafka("topic", "message")
         consumeFirstStringMessageFrom("topic") shouldBe "message"
+      }
+    }
+
+    "preserve configured features in actualConfig" in {
+      val features          = Map("group.version" -> 0.toShort)
+      val userDefinedConfig =
+        EmbeddedKafkaConfig(
+          kafkaPort = 0,
+          controllerPort = 0,
+          features = features
+        )
+      withRunningKafkaOnFoundPort(userDefinedConfig) { actualConfig =>
+        actualConfig.features shouldBe features
       }
     }
   }

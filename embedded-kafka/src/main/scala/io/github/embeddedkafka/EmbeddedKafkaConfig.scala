@@ -6,6 +6,7 @@ trait EmbeddedKafkaConfig {
   def customBrokerProperties: Map[String, String]
   def customProducerProperties: Map[String, String]
   def customConsumerProperties: Map[String, String]
+  def features: Map[String, Short]
   def numberOfThreads: Int
 }
 
@@ -14,7 +15,8 @@ case class EmbeddedKafkaConfigImpl(
     controllerPort: Int,
     customBrokerProperties: Map[String, String],
     customProducerProperties: Map[String, String],
-    customConsumerProperties: Map[String, String]
+    customConsumerProperties: Map[String, String],
+    features: Map[String, Short]
 ) extends EmbeddedKafkaConfig {
   override val numberOfThreads: Int = 2
 }
@@ -30,13 +32,15 @@ object EmbeddedKafkaConfig {
       controllerPort: Int = defaultControllerPort,
       customBrokerProperties: Map[String, String] = Map.empty,
       customProducerProperties: Map[String, String] = Map.empty,
-      customConsumerProperties: Map[String, String] = Map.empty
+      customConsumerProperties: Map[String, String] = Map.empty,
+      features: Map[String, Short] = Map.empty
   ): EmbeddedKafkaConfig =
     EmbeddedKafkaConfigImpl(
       kafkaPort,
       controllerPort,
       customBrokerProperties,
       customProducerProperties,
-      customConsumerProperties
+      customConsumerProperties,
+      features
     )
 }
