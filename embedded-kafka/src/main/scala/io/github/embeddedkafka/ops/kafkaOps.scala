@@ -14,6 +14,7 @@ import org.apache.kafka.server.ServerSocketFactory
 import org.apache.kafka.server.common.MetadataVersion
 import org.apache.kafka.server.config.{ReplicationConfigs, ServerLogConfigs}
 import org.apache.kafka.common.network.ListenerName
+import org.apache.kafka.metadata.properties.MetaPropertiesEnsemble
 import org.apache.kafka.storage.internals.log.CleanerConfig
 import org.slf4j.LoggerFactory
 
@@ -23,6 +24,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import scala.jdk.CollectionConverters._
+import scala.jdk.OptionConverters.RichOptional
 import scala.util.{Failure, Try, Using}
 
 /**
@@ -73,15 +75,16 @@ trait KafkaOps {
 
     val config = new KafkaConfig(configProperties.asJava)
 
-    val time = Time.SYSTEM
+    val existingClusterId = loadExistingClusterId(config)
+    val clusterId = existingClusterId.getOrElse(generateRandomClusterId())
 
-    val clusterIdBase64 = generateRandomClusterId()
+    val time = Time.SYSTEM
 
     // Note: the following is copied from KafkaRaftServer because it doesn't expose a way to retrieve the BrokerServer from the KafkaRaftServer instance
 
     val logIdent = s"[KafkaRaftServer nodeId=${config.nodeId}] "
 
-    val bootstrapMetadata = formatStorage(config, clusterIdBase64, features)
+    val bootstrapMetadata = formatStorage(config, clusterId, features)
 
     val (metaPropsEnsemble, _) =
       KafkaRaftServer.initializeLogDirs(config, logger, logIdent)
@@ -121,6 +124,16 @@ trait KafkaOps {
     (broker, controller)
   }
 
+  private def loadExistingClusterId(config: KafkaConfig): Option[String] = {
+    // Load and verify the original ensemble.
+    val loader = new MetaPropertiesEnsemble.Loader()
+    loader
+      .addMetadataLogDir(config.metadataLogDir)
+      .addLogDirs(config.logDirs)
+    val initialMetaPropsEnsemble = loader.load()
+    initialMetaPropsEnsemble.clusterId().toScala
+  }
+
   private def generateRandomClusterId(): String = {
     Uuid.randomUuid().toString
   }
@@ -145,6 +158,8 @@ trait KafkaOps {
         .setUnstableFeatureVersionsEnabled(
           config.unstableFeatureVersionsEnabled
         )
+        // Allow existing log directory
+        .setIgnoreFormatted(true)
 
       (config.logDirs.asScala ++ Option(config.metadataLogDir)).distinct
         .foreach(f.addDirectory)

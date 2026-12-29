@@ -121,6 +121,45 @@ class EmbeddedKafkaCustomConfigSpec extends EmbeddedKafkaSpecSupport {
       }
     }
 
+    "Broker can start from existing directory" in {
+      val userConfig = EmbeddedKafkaConfig(
+        kafkaPort = 0,
+        controllerPort = 0,
+        customConsumerProperties = Map(
+          ConsumerConfig.GROUP_PROTOCOL_CONFIG -> GroupProtocol.CONSUMER.name
+        )
+      )
+      val topic   = "restarting-topic"
+      val message = "hello-from-previous-run"
+
+      withTempDir("kafka") { kafkaLogsDir =>
+        // Broker run 1
+        withRunningServers(userConfig, kafkaLogsDir) { implicit actualConfig =>
+          publishStringMessageToKafka(topic, message)
+        }
+
+        // Broker run 2
+        withRunningServers(userConfig, kafkaLogsDir) { implicit actualConfig =>
+          withConsumer[String, String, Unit] { consumer =>
+            consumer.subscribe(Collections.singletonList(topic))
+
+            eventually {
+              val records = consumer
+                .poll(duration2JavaDuration(1.second))
+                .asScala
+                .toList
+              val _ = records should have size 1
+              val _ = records.head.value() shouldBe message
+            }
+          }(
+            actualConfig,
+            Codecs.stringDeserializer,
+            Codecs.stringDeserializer
+          )
+        }
+      }
+    }
+
     "allow overriding individual features" in {
       val expectedMv = MetadataVersion.latestProduction()
       val userConfig = EmbeddedKafkaConfig(
