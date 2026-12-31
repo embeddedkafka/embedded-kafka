@@ -4,5 +4,7 @@
     "config:recommended",
     "helpers:pinGitHubActionDigestsToSemver"
   ],
-  "dependencyDashboardAutoclose": true
+  "dependencyDashboard": {
+    "autoclose": true
+  }
 }
