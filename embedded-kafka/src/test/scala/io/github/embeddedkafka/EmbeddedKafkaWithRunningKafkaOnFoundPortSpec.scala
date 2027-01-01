@@ -64,6 +64,23 @@ class EmbeddedKafkaWithRunningKafkaOnFoundPortSpec
       noServerIsAvailable(actualConfig1)
     }
 
+    "release both assigned ports when the body throws" in {
+      val requested = EmbeddedKafkaConfig(kafkaPort = 0, controllerPort = 0)
+      val failure   = new RuntimeException("test body failed")
+      var assigned  = requested
+
+      val thrown = intercept[RuntimeException] {
+        withRunningKafkaOnFoundPort[Unit](requested) { actual =>
+          assigned = actual
+          everyServerIsAvailable(actual)
+          throw failure
+        }
+      }
+
+      val _ = thrown should be theSameInstanceAs failure
+      noServerIsAvailable(assigned)
+    }
+
     "work with a simple example using implicits" in {
       val userDefinedConfig =
         EmbeddedKafkaConfig(kafkaPort = 0, controllerPort = 0)
